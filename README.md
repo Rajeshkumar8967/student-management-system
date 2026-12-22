@@ -1,292 +1,111 @@
 # Student Management System
 
-A full-stack student management application built with **React, Flask, and MongoDB**. The application provides authenticated user access, student CRUD operations, search, dashboard statistics, input validation, and a responsive frontend.
+A full-stack student management application built with **React, Flask and MongoDB**, with a Docker-based local deployment and a Jenkins CI pipeline.
 
-## Overview
+The repository is also used to practise DevOps workflows: container builds, service orchestration, persistent storage, automated frontend checks and container vulnerability scanning.
 
-The project demonstrates full-stack application development with a clear separation between frontend, backend API, and database layers.
+## Project status
 
-### Architecture
+| Area | Current implementation |
+|---|---|
+| Application | React frontend and Flask REST API |
+| Database | MongoDB |
+| Authentication | JWT and bcrypt password hashing |
+| Containers | Dockerfiles for frontend and backend |
+| Local orchestration | Docker Compose with MongoDB health check and named volume |
+| CI | Jenkins pipeline for frontend lint/test/build, backend syntax validation, Docker image builds and Trivy scans |
+| Cloud deployment | Not yet implemented |
+| Terraform infrastructure | Not yet implemented |
+| Kubernetes application deployment | Not yet implemented |
+| Prometheus/Grafana application monitoring | Not yet integrated |
+
+Do not interpret planned work as completed functionality. Cloud deployment, Terraform, Kubernetes and monitoring are future extensions.
+
+## Architecture
 
 ```text
-                    Student Management System
-                              │
-                    ┌─────────┴─────────┐
-                    │                   │
-                    ▼                   ▼
-              React + Vite         Flask REST API
-               Frontend                Backend
-                    │                   │
-                    └────── HTTP ──────┘
-                            │
-                            ▼
-                         MongoDB
+Browser
+   |
+   | HTTP
+   v
+React static build served by Nginx
+   |
+   | /api/* reverse proxy over Docker network
+   v
+Flask REST API
+   |
+   v
+MongoDB
+   |
+   v
+Named Docker volume (persistent database files)
 ```
 
-## Features
+Docker Compose creates three services:
+
+- `frontend`: builds the React application and serves it through Nginx.
+- `backend`: runs the Flask API.
+- `mongodb`: stores application data and exposes a health check used by the backend startup dependency.
+
+MongoDB is not published to the host. The backend is bound to host loopback on port 5000. The frontend host port defaults to 8082 and can be changed with `FRONTEND_PORT`.
+
+## Application features
 
 ### Authentication
 
-* User registration and login
-* JWT-based authentication
-* Password hashing with bcrypt
-* Protected student API endpoints
-* JWT expiration handling
-* Automatic logout for unauthorized API responses
-* Duplicate username detection
-* Frontend and backend validation
+- User registration and login.
+- JWT-based authentication.
+- Password hashing with bcrypt.
+- Protected student API endpoints.
+- JWT expiration handling.
+- Duplicate username detection and input validation.
 
-### Student Management
+### Student management
 
-* Create student records
-* View student records
-* View individual students
-* Update student information
-* Delete students
-* Search by name, course, or email
-* Delete confirmation
-* Form validation
+- Create, view, update and delete student records.
+- Search by name, course or email.
+- Form validation and user-facing success/error states.
 
 ### Dashboard
 
-* Total student count
-* Total course count
-* Students added during the last 7 days
-* Student search
-* Responsive student table
-* Add and edit student interfaces
-* Loading, success, and error states
-* Logged-in username display
+- Student and course statistics.
+- Student search and management interfaces.
+- Responsive student table.
 
-## Technology Stack
+## Technology stack
 
-| Layer            | Technology    |
-| ---------------- | ------------- |
-| Frontend         | React.js      |
-| Frontend Tooling | Vite          |
-| Language         | JavaScript    |
-| Styling          | CSS           |
-| Backend          | Python        |
-| API Framework    | Flask         |
-| Database         | MongoDB       |
-| Database Driver  | PyMongo       |
-| Authentication   | JWT           |
-| Password Hashing | bcrypt        |
-| CORS             | Flask-CORS    |
-| Configuration    | python-dotenv |
-| Version Control  | Git & GitHub  |
-
-## Project Structure
-
-```text
-student-management-system/
-│
-├── backend/
-│   ├── middleware/
-│   ├── models/
-│   ├── routes/
-│   ├── .env.example
-│   ├── .gitignore
-│   ├── app.py
-│   └── requirements.txt
-│
-├── frontend/
-│   ├── public/
-│   ├── src/
-│   ├── .gitignore
-│   ├── index.html
-│   ├── package.json
-│   ├── package-lock.json
-│   ├── vite.config.js
-│   └── eslint.config.js
-│
-└── README.md
-```
-
-## Application Workflow
-
-```text
-User
- │
- ├── Register
- │      │
- │      ▼
- │   Flask API
- │      │
- │      ▼
- │   MongoDB
- │
- └── Login
-        │
-        ▼
-   JWT Authentication
-        │
-        ▼
-     Dashboard
-        │
-        ├── Add Student
-        ├── View Students
-        ├── Edit Student
-        ├── Delete Student
-        └── Search Students
-               │
-               ▼
-            MongoDB
-```
-
-## Authentication
-
-Authentication is implemented using JWT.
-
-### Registration
-
-```text
-React Frontend
-      │
-      ▼
-POST /api/auth/register
-      │
-      ▼
-Flask validation
-      │
-      ▼
-bcrypt password hashing
-      │
-      ▼
-MongoDB
-```
-
-### Login
-
-```text
-React Frontend
-      │
-      ▼
-POST /api/auth/login
-      │
-      ▼
-Flask
-      │
-      ▼
-MongoDB
-      │
-      ▼
-bcrypt verification
-      │
-      ▼
-JWT generated
-      │
-      ▼
-React application
-```
-
-Authenticated API requests use:
-
-```text
-Authorization: Bearer <JWT_TOKEN>
-```
-
-## REST API
-
-### Authentication
-
-| Method | Endpoint             | Purpose           | Authentication |
-| ------ | -------------------- | ----------------- | -------------- |
-| POST   | `/api/auth/register` | Register user     | No             |
-| POST   | `/api/auth/login`    | Authenticate user | No             |
-
-### Students
-
-| Method | Endpoint             | Purpose          | Authentication |
-| ------ | -------------------- | ---------------- | -------------- |
-| GET    | `/api/students/`     | Get all students | JWT            |
-| POST   | `/api/students/`     | Create student   | JWT            |
-| GET    | `/api/students/<id>` | Get student      | JWT            |
-| PUT    | `/api/students/<id>` | Update student   | JWT            |
-| DELETE | `/api/students/<id>` | Delete student   | JWT            |
-
-## Database
-
-MongoDB is used as the application's persistent data store.
-
-### Users
-
-The users collection contains authentication information such as:
-
-```json
-{
-  "username": "example",
-  "password": "<bcrypt-hash>",
-  "created_at": "<timestamp>"
-}
-```
-
-Passwords are hashed before being stored.
-
-### Students
-
-Student records contain information such as:
-
-```json
-{
-  "name": "John Doe",
-  "course": "MCA",
-  "email": "john@example.com",
-  "created_at": "<timestamp>"
-}
-```
-
-## Configuration
-
-The application uses environment variables for configuration.
-
-### Backend
-
-Create:
-
-```text
-backend/.env
-```
-
-Use:
-
-```env
-MONGO_URI=mongodb://localhost:27017/
-JWT_SECRET=replace-with-a-long-random-secret
-```
-
-A safe template is provided in:
-
-```text
-backend/.env.example
-```
-
-**Do not commit `.env` files or real secrets to GitHub.**
-
-### Frontend
-
-Create:
-
-```text
-frontend/.env
-```
-
-Configure the backend API URL:
-
-```env
-VITE_API_URL=http://127.0.0.1:5000
-```
+| Layer | Technology |
+|---|---|
+| Frontend | React, Vite, JavaScript, CSS |
+| Web server | Nginx |
+| Backend | Python, Flask |
+| Database | MongoDB, PyMongo |
+| Authentication | JWT, bcrypt |
+| Containers | Docker |
+| Orchestration | Docker Compose |
+| CI | Jenkins |
+| Security scanning | Trivy |
+| Version control | Git and GitHub |
 
 ## Prerequisites
 
-Install the following:
+For local container deployment:
 
-* Python 3.x
-* Node.js and npm
-* MongoDB
-* Git
+- Docker Engine or Docker Desktop with Docker Compose v2.
+- Git.
+- A terminal (Linux, macOS, WSL2 or Windows PowerShell).
 
-## Installation
+For the Jenkins pipeline, the Jenkins agent must have:
+
+- Git and the Jenkins Pipeline plugins.
+- Node.js/npm available on `PATH`.
+- Python available on `PATH`.
+- Docker CLI and permission to access the Docker daemon.
+- Trivy available on `PATH`.
+
+The Jenkinsfile supports both Unix-like agents and Windows agents. It does not push images to a registry or deploy to a cloud environment.
+
+## Run with Docker Compose
 
 ### 1. Clone the repository
 
@@ -295,136 +114,170 @@ git clone https://github.com/Rajeshkumar8967/student-management-system.git
 cd student-management-system
 ```
 
-### 2. Backend setup
+### 2. Create the root environment file
 
-```bash
-cd backend
-python -m venv venv
+Create a file named `.env` in the repository root. Do not commit this file.
+
+```env
+JWT_SECRET=replace-with-a-long-random-secret
+FRONTEND_PORT=8082
 ```
 
-Windows:
+Use a unique, randomly generated secret for real deployments. Do not reuse the example value.
+
+### 3. Validate and start
 
 ```bash
-venv\Scripts\activate
+docker compose config --quiet
+docker compose up -d --build
 ```
 
-Install dependencies:
+The frontend is available at:
 
-```bash
-pip install -r requirements.txt
+```text
+http://localhost:8082
 ```
 
-Create `backend/.env` and configure the MongoDB URI and JWT secret.
-
-Start the backend:
-
-```bash
-python app.py
-```
-
-The API runs on:
+The backend is published only on the local host at:
 
 ```text
 http://127.0.0.1:5000
 ```
 
-### 3. Frontend setup
+The frontend Nginx configuration proxies `/api/` requests to the backend service over the internal Compose network.
 
-Open a second terminal:
-
-```bash
-cd frontend
-npm install
-```
-
-Create `frontend/.env`:
-
-```env
-VITE_API_URL=http://127.0.0.1:5000
-```
-
-Start the development server:
+If port 8082 is already in use, choose another available host port in the root `.env` file, for example `FRONTEND_PORT=8083`, then recreate the frontend service:
 
 ```bash
-npm run dev
+docker compose up -d --build frontend
 ```
 
-Open the URL provided by Vite, normally:
+### 4. Verify the deployment
 
-```text
-http://localhost:5173
+```bash
+docker compose ps
+docker compose logs --tail=50
 ```
 
-## Security
+Expected state: MongoDB is `healthy`; backend and frontend are `running`.
 
-The application currently implements:
+Check the frontend HTTP response:
 
-* bcrypt password hashing
-* JWT authentication
-* JWT expiration
-* Protected student endpoints
-* Backend input validation
-* Frontend input validation
-* Environment-based configuration
-* Secret exclusion through `.gitignore`
-* Unauthorized-session handling
+```bash
+curl -I http://localhost:8082
+```
 
-### Security consideration
+Then test registration, login and student CRUD operations in the browser.
 
-The current frontend authentication flow stores the JWT in browser `localStorage`. This is acceptable for a learning project, but a production application should consider a more robust token-storage strategy, such as secure, appropriately configured HTTP-only cookies.
+### 5. Stop the application
 
-## Error Handling
+```bash
+docker compose down
+```
 
-The application handles common authentication and API errors, including:
+This stops and removes the project containers and network but preserves the named MongoDB volume.
 
-* Invalid credentials
-* Duplicate usernames
-* Missing required fields
-* Invalid student data
-* Unauthorized API requests
-* Database/API connection failures
+**Data warning:** `docker compose down -v` removes the named database volume and permanently deletes its stored data. Do not use it unless you intentionally want to reset the database.
 
-## Development Highlights
+## CI pipeline
 
-This project demonstrates practical experience with:
+The root `Jenkinsfile` currently performs these stages:
 
-* React component-based development
-* REST API development
-* Flask backend development
-* MongoDB integration
-* JWT authentication
-* Password hashing
-* CRUD operations
-* API authentication
-* Form validation
-* Error handling
-* Environment configuration
-* Git and GitHub
-* Docker Architecture
-* Docker Compose Services
-* Environment Configuration
-* Build and Run Commands
-* Container Ports
-* MongoDB Persistent Volume
-* Application Access
+1. Checkout source code.
+2. Install frontend dependencies using `npm ci`.
+3. Run frontend ESLint.
+4. Run the configured Vitest test command.
+5. Build the frontend.
+6. Run Python bytecode compilation as a backend syntax check.
+7. Build frontend and backend Docker images tagged with the Jenkins build number.
+8. Inspect the built images.
+9. Scan both images with Trivy for HIGH and CRITICAL vulnerabilities.
 
-## Future Improvements
+The backend stage is a syntax check, **not a backend unit-test suite**. Add automated backend tests before describing backend test coverage as implemented.
 
-Planned improvements include:
+### Jenkins agent setup
 
-* Automated CI/CD with GitHub Actions
-* AWS deployment
-* Infrastructure provisioning with Terraform
-* Application monitoring with Prometheus and Grafana
-* Automated testing
-* Production-oriented deployment configuration
+Install the required tools on the Jenkins agent and ensure their executables are available on `PATH`. The pipeline does not contain machine-specific Trivy installation paths.
+
+Configure the job to build this repository's `Jenkinsfile`. A Multibranch Pipeline or a Pipeline job connected to source control can be used. Configure a GitHub webhook separately if push-triggered builds are required; a webhook is not created by this Jenkinsfile.
+
+A successful pipeline has not been claimed here. Run it on your Jenkins agent and retain the console output as evidence. Trivy is configured to fail the build when HIGH or CRITICAL findings are detected.
+
+## API overview
+
+### Authentication
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| POST | `/api/auth/register` | Register a user |
+| POST | `/api/auth/login` | Authenticate a user |
+
+### Students
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/students/` | List students |
+| POST | `/api/students/` | Create a student |
+| GET | `/api/students/<id>` | Get one student |
+| PUT | `/api/students/<id>` | Update a student |
+| DELETE | `/api/students/<id>` | Delete a student |
+
+Student endpoints require a valid JWT bearer token.
+
+## Security notes
+
+- Keep root and backend `.env` files out of Git.
+- Use a unique, high-entropy JWT secret outside local learning environments.
+- MongoDB is not published on a host port in the Compose configuration.
+- The backend host port is bound to `127.0.0.1`, not all network interfaces.
+- The frontend stores its JWT in browser `localStorage`. This is a learning-project implementation; production authentication should assess XSS risk and an appropriately configured secure, HTTP-only cookie design.
+- The current Flask application should be further hardened before production use. In particular, do not use Flask debug mode in a production deployment, and add explicit health/readiness checks and automated backend tests.
+
+## Troubleshooting
+
+### Frontend port is already allocated
+
+Change `FRONTEND_PORT` in the root `.env` file to an unused port, then run:
+
+```bash
+docker compose up -d --build frontend
+```
+
+### Backend cannot connect to MongoDB
+
+Inspect service status and logs:
+
+```bash
+docker compose ps
+docker compose logs mongodb --tail=100
+docker compose logs backend --tail=100
+```
+
+The backend uses the Compose service name `mongodb` as its database hostname. Do not use `localhost` from inside the backend container to reach the MongoDB container.
+
+### Inspect application containers
+
+```bash
+docker compose ps -a
+docker compose logs --tail=100
+```
+
+## Roadmap
+
+These are planned improvements, not current capabilities:
+
+- Add automated backend unit and integration tests.
+- Add application-level health and readiness endpoints.
+- Publish versioned Docker images to a registry.
+- Implement a verified deployment pipeline to AWS.
+- Provision cloud infrastructure with Terraform.
+- Add Prometheus/Grafana monitoring and alerting.
+- Evaluate a Kubernetes deployment after the container and cloud deployment workflows are stable.
 
 ## Author
 
 **Rajesh Kumar**
 
-Aspiring DevOps & Cloud Engineer
+Aspiring DevOps / Cloud Engineer
 
 GitHub: https://github.com/Rajeshkumar8967
-
-<!-- Jenkins Poll SCM test: harmless documentation-only commit -->
