@@ -1,123 +1,106 @@
 pipeline {
     agent any
 
-    stages {
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+    }
 
+    environment {
+        FRONTEND_IMAGE = "student-management-frontend:${BUILD_NUMBER}"
+        BACKEND_IMAGE  = "student-management-backend:${BUILD_NUMBER}"
+    }
+
+    stages {
         stage('Checkout') {
             steps {
                 checkout scm
             }
         }
 
-        stage('Install Dependencies') {
+        stage('Frontend - Install, Lint, Test, Build') {
             steps {
-                bat '''
-                    cd frontend
-                    call npm ci
-                '''
-            }
-        }
-
-        stage('Credentials Test') {
-            steps {
-                withCredentials([
-                    string(
-                        credentialsId: 'student-management-jwt-secret',
-                        variable: 'JWT_SECRET'
-                    )
-                ]) {
-                    bat '''
-                        if "%JWT_SECRET%"=="" (
-                            echo Credential injection FAILED
-                            exit /b 1
-                        )
-
-                        echo Jenkins credential injection SUCCESS
-                    '''
+                dir('frontend') {
+                    script {
+                        if (isUnix()) {
+                            sh 'npm ci'
+                            sh 'npm run lint'
+                            sh 'npm test'
+                            sh 'npm run build'
+                        } else {
+                            bat 'npm ci'
+                            bat 'npm run lint'
+                            bat 'npm test'
+                            bat 'npm run build'
+                        }
+                    }
                 }
             }
         }
 
-        stage('Lint') {
+        stage('Backend - Syntax Validation') {
             steps {
-                bat '''
-                    cd frontend
-                    call npm run lint
-                '''
+                dir('backend') {
+                    script {
+                        if (isUnix()) {
+                            sh 'python -m compileall -q .'
+                        } else {
+                            bat 'python -m compileall -q .'
+                        }
+                    }
+                }
             }
         }
 
-        stage('Test') {
+        stage('Build Docker Images') {
             steps {
-                bat '''
-                    cd frontend
-                    call npm test
-                '''
+                script {
+                    if (isUnix()) {
+                        sh 'docker build -t "$FRONTEND_IMAGE" ./frontend'
+                        sh 'docker build -t "$BACKEND_IMAGE" ./backend'
+                    } else {
+                        bat 'docker build -t "%FRONTEND_IMAGE%" ./frontend'
+                        bat 'docker build -t "%BACKEND_IMAGE%" ./backend'
+                    }
+                }
             }
         }
 
-        stage('Build') {
+        stage('Validate Docker Images') {
             steps {
-                bat '''
-                    cd frontend
-                    call npm run build
-                '''
+                script {
+                    if (isUnix()) {
+                        sh 'docker image inspect "$FRONTEND_IMAGE" >/dev/null'
+                        sh 'docker image inspect "$BACKEND_IMAGE" >/dev/null'
+                    } else {
+                        bat 'docker image inspect "%FRONTEND_IMAGE%"'
+                        bat 'docker image inspect "%BACKEND_IMAGE%"'
+                    }
+                }
             }
         }
 
-        stage('Package') {
+        stage('Trivy Vulnerability Scan') {
             steps {
-                archiveArtifacts artifacts: 'frontend/dist/**', fingerprint: true
+                script {
+                    if (isUnix()) {
+                        sh 'trivy image --severity HIGH,CRITICAL --exit-code 1 "$FRONTEND_IMAGE"'
+                        sh 'trivy image --severity HIGH,CRITICAL --exit-code 1 "$BACKEND_IMAGE"'
+                    } else {
+                        bat 'trivy image --severity HIGH,CRITICAL --exit-code 1 "%FRONTEND_IMAGE%"'
+                        bat 'trivy image --severity HIGH,CRITICAL --exit-code 1 "%BACKEND_IMAGE%"'
+                    }
+                }
             }
         }
+    }
 
-        stage('Docker Build') {
-            steps {
-                bat '''
-                    docker build -t student-management-frontend:%BUILD_NUMBER% ./frontend
-                    docker build -t student-management-backend:%BUILD_NUMBER% ./backend
-                '''
-            }
+    post {
+        success {
+            echo 'CI pipeline completed: frontend checks, backend syntax validation, Docker builds and Trivy scans passed.'
         }
-
-        stage('Docker Image Validation') {
-            steps {
-                bat '''
-                    docker image inspect student-management-frontend:%BUILD_NUMBER%
-
-                    if %ERRORLEVEL% NEQ 0 (
-                        echo Frontend image validation FAILED
-                        exit /b %ERRORLEVEL%
-                    )
-
-                    docker image inspect student-management-backend:%BUILD_NUMBER%
-
-                    if %ERRORLEVEL% NEQ 0 (
-                        echo Backend image validation FAILED
-                        exit /b %ERRORLEVEL%
-                    )
-
-                    echo Docker image validation PASSED
-                '''
-            }
-        }
-
-        stage('Security Scan - Trivy') {
-            steps {
-                bat '''
-                    echo ========================================
-                    echo Trivy Security Scan - Frontend
-                    echo ========================================
-
-                    "C:\\Users\\91703\\AppData\\Local\\Microsoft\\WinGet\\Packages\\AquaSecurity.Trivy_Microsoft.Winget.Source_8wekyb3d8bbwe\\trivy.exe" image --severity HIGH,CRITICAL --exit-code 1 student-management-frontend:%BUILD_NUMBER%
-
-                    echo ========================================
-                    echo Trivy Security Scan - Backend
-                    echo ========================================
-
-                    "C:\\Users\\91703\\AppData\\Local\\Microsoft\\WinGet\\Packages\\AquaSecurity.Trivy_Microsoft.Winget.Source_8wekyb3d8bbwe\\trivy.exe" image --severity HIGH,CRITICAL --exit-code 1 student-management-backend:%BUILD_NUMBER%
-                '''
-            }
+        failure {
+            echo 'CI pipeline failed. Review the first failing stage and its console output.'
         }
     }
 }
